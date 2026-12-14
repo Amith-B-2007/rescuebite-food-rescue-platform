@@ -10,19 +10,23 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Leaflet Interactive Map CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-    <link rel="stylesheet" href="/css/styles.css?v=10" />
+    <link rel="stylesheet" href="/css/styles.css?v=14" />
 </head>
 <body>
     <!-- ==================== DUAL ROLE LOGIN SCREEN (FIRST SCREEN) ==================== -->
     <div id="authPortalOverlay" class="auth-overlay">
         <div class="auth-container">
             <div class="auth-header">
-                <div style="display:flex; justify-content:flex-end; margin-bottom: 6px;">
-                    <select id="authLangSelect" class="ngo-select" onchange="setAppLanguage(this.value)" title="Select Language / ಭಾಷೆ / भाषा">
-                        <option value="en">🌐 English</option>
-                        <option value="kn">🌐 ಕನ್ನಡ (Kannada)</option>
-                        <option value="hi">🌐 हिन्दी (Hindi)</option>
-                    </select>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+                    <span class="engine-badge">⚡ 1-Click Role Switcher Ready</span>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <select id="authLangSelect" class="ngo-select" onchange="setAppLanguage(this.value)" title="Select Language / ಭಾಷೆ / भाषा">
+                            <option value="en">🌐 English</option>
+                            <option value="kn">🌐 ಕನ್ನಡ (Kannada)</option>
+                            <option value="hi">🌐 हिन्दी (Hindi)</option>
+                        </select>
+                        <button type="button" class="btn-chip" id="closeAuthOverlayBtn" onclick="closeAuthPortalOverlay()" style="display:none;">✕ Close</button>
+                    </div>
                 </div>
                 <div class="brand-icon auth-brand-icon">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -126,6 +130,15 @@
                 </span>
             </div>
             <div class="ngo-selector-wrap">
+                <!-- 1-Click Segmented Role Switcher Pill -->
+                <div class="quick-role-switcher" title="Instant 1-Click Switch between Food Donor and NGO/Volunteer Portal">
+                    <button type="button" class="role-switch-btn" id="quickBtnDonor" onclick="quickSwitchRole('DONOR')">
+                        🍽️ Donor View
+                    </button>
+                    <button type="button" class="role-switch-btn active" id="quickBtnNgo" onclick="quickSwitchRole('NGO')">
+                        🏢 NGO View
+                    </button>
+                </div>
                 <select id="topLangSelect" class="ngo-select" onchange="setAppLanguage(this.value)" title="Select Language / ಭಾಷೆ / भाषा">
                     <option value="en">🌐 English</option>
                     <option value="kn">🌐 ಕನ್ನಡ (Kannada)</option>
@@ -142,7 +155,9 @@
                     <option value="12.9116,77.6389,SevaSadan Community Shelter — HSR Layout Hub">SevaSadan Community Shelter — HSR Layout Hub</option>
                 </select>
                 <button type="button" class="btn-chip role-ngo-only" onclick="openAddNgoModal()" title="Register a new NGO or Volunteer Hub">+ Add Hub</button>
-                <button type="button" class="btn-chip" onclick="openAuthPortalOverlay()" title="Switch between Food Donor and NGO/Volunteer Login">⇄ Switch Login</button>
+                <button type="button" class="btn-chip" onclick="resetDemoState()" title="Restore all 9 initial demo food batches & timers to fresh state">🔄 Reset Demo</button>
+                <button type="button" class="btn-chip" onclick="openHowItWorksModal()" title="View Interactive Step-by-Step Workflow Guide">❓ How It Works</button>
+                <button type="button" class="btn-chip" onclick="openAuthPortalOverlay()" title="Open Full Login Portal">🔐 Login Portal</button>
             </div>
         </div>
     </div>
@@ -188,6 +203,12 @@
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                     <span data-i18n="tabMyBatches">My Posted Batches &amp; Pickup Status</span> <span class="tab-counter" id="donorBatchesCountBadge">0</span>
                 </button>
+
+                <!-- SHARED ANALYTICS & CERTIFICATES TAB (BOTH ROLES) -->
+                <button class="nav-tab" data-tab="analytics" onclick="switchTab('analytics')">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                    <span data-i18n="tabAnalytics">📊 SDG Impact Analytics &amp; Certificates</span>
+                </button>
             </nav>
 
             <div class="nav-actions">
@@ -197,14 +218,14 @@
                 <a class="btn btn-secondary" href="/api/export/csv" download="RescueBite_SDG_Impact_Report.csv" title="Download Excel-compatible CSV report of all batches & SDG metrics">
                     📥 Export CSV
                 </a>
-                <button class="btn btn-warning-outline role-donor-only hidden" onclick="triggerSimulatedBatch()" title="Simulate an urgent food batch from a hotel/hostel for live demo">
+                <button class="btn btn-warning-outline" onclick="triggerSimulatedBatch()" title="Simulate an urgent food batch from a hotel/hostel for live demo">
                     ⚡ Quick Demo Food Drop
                 </button>
                 <button class="btn btn-primary role-ngo-only" onclick="openAddNgoModal()">
                     + Add NGO / Volunteer Hub
                 </button>
-                <button class="btn btn-secondary" onclick="openAuthPortalOverlay()">
-                    ⇄ Switch Login
+                <button class="btn btn-secondary" onclick="toggleOtherRoleInstant()" id="navInstantSwitchBtn" title="Instantly toggle between Donor and NGO Portal in 1 click">
+                    ⇄ Switch to Donor View
                 </button>
             </div>
         </div>
@@ -215,17 +236,43 @@
 
     <!-- KPI Impact & PriorityQueue Summary Strip -->
     <section class="kpi-strip">
-        <div class="container kpi-grid">
-            <div class="kpi-card kpi-head-card">
-                <div class="kpi-label">
-                    <span class="mono-tag">queue.peek()</span> <span data-i18n="kpiHead">#1 Urgent Head Batch</span>
+        <div class="container">
+            <!-- Convenient Interactive Workflow Guide Banner -->
+            <div class="workflow-guide-bar" id="workflowGuideBar">
+                <div class="workflow-guide-left">
+                    <span class="workflow-pill-tag" id="workflowRoleTag">🏢 NGO FLOW</span>
+                    <div class="workflow-steps-inline" id="workflowStepsInline">
+                        <span class="wf-step active" onclick="switchTab('dashboard')">1. Check #1 Urgent Batch in Queue</span>
+                        <span class="wf-arrow">&rarr;</span>
+                        <span class="wf-step" onclick="quickClaimHeadBatch()">2. Claim &amp; Dispatch Volunteer</span>
+                        <span class="wf-arrow">&rarr;</span>
+                        <span class="wf-step" onclick="switchTab('tracker')">3. Verify 4-Digit Donor OTP</span>
+                        <span class="wf-arrow">&rarr;</span>
+                        <span class="wf-step" onclick="switchTab('tracker')">4. Complete Shelter Delivery</span>
+                    </div>
                 </div>
-                <div class="kpi-value-row">
-                    <span class="kpi-value" id="kpiHeadId">FB-101</span>
-                    <span class="urgency-pill CRITICAL" id="kpiHeadTimer">42m left</span>
+                <div class="workflow-guide-right">
+                    <button type="button" class="btn-chip" onclick="openHowItWorksModal()">📖 Full Feature Guide</button>
+                    <button type="button" class="btn-chip" onclick="toggleOtherRoleInstant()" id="wfSwitchRoleBtn">⇄ Switch to Donor Portal &rarr;</button>
                 </div>
-                <div class="kpi-sub" id="kpiHeadTitle">Grand Royal Convention Hall</div>
             </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card kpi-head-card" onclick="focusHeadBatch()" title="Click to inspect & claim the #1 most urgent batch in the PriorityQueue" style="cursor:pointer;">
+                    <div class="kpi-label">
+                        <span class="mono-tag">queue.peek()</span> <span data-i18n="kpiHead">#1 Urgent Head Batch</span>
+                    </div>
+                    <div class="kpi-value-row">
+                        <span class="kpi-value" id="kpiHeadId">FB-101</span>
+                        <span class="urgency-pill CRITICAL" id="kpiHeadTimer">42m left</span>
+                    </div>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:6px;">
+                        <div class="kpi-sub" id="kpiHeadTitle" style="margin-top:0;">Grand Royal Convention Hall</div>
+                        <button type="button" class="btn-chip role-ngo-only" id="kpiQuickClaimBtn" onclick="event.stopPropagation(); quickClaimHeadBatch();" style="background:rgba(239,68,68,0.22); border-color:rgba(239,68,68,0.55); color:#fecaca; padding:2px 9px; font-size:0.7rem;">
+                            ⚡ Claim #1 &rarr;
+                        </button>
+                    </div>
+                </div>
 
             <div class="kpi-card">
                 <div class="kpi-label" data-i18n="kpiActive">Active Queue Batches</div>
@@ -261,6 +308,7 @@
                     <span class="kpi-badge-eco" id="kpiCo2Saved">-1,166 kg CO₂e</span>
                 </div>
                 <div class="kpi-sub">Zero landfill waste verification</div>
+            </div>
             </div>
         </div>
     </section>
@@ -374,10 +422,11 @@
                             <p class="panel-subtitle">Restaurants, University Hostels, and Event Halls can list edible surplus food in under 30 seconds.</p>
                         </div>
                         <div class="preset-buttons">
-                            <span class="preset-label">Quick Demo Fill:</span>
-                            <button type="button" class="btn-chip" onclick="fillDonorPreset('wedding')">🏛️ Wedding Banquet (Critical 40m)</button>
-                            <button type="button" class="btn-chip" onclick="fillDonorPreset('hostel')">🏫 Hostel Night Mess (65m)</button>
-                            <button type="button" class="btn-chip" onclick="fillDonorPreset('bakery')">🥐 Bakery Surplus (180m)</button>
+                            <span class="preset-label">1-Click Fill / Instant Post:</span>
+                            <button type="button" class="btn-chip" onclick="fillDonorPreset('wedding')">🏛️ Fill Wedding Banquet (40m)</button>
+                            <button type="button" class="btn-chip" onclick="fillDonorPreset('hostel')">🏫 Fill Hostel Mess (65m)</button>
+                            <button type="button" class="btn-chip" onclick="fillDonorPreset('bakery')">🥐 Fill Bakery Surplus (180m)</button>
+                            <button type="button" class="btn-chip" style="background:rgba(16,185,129,0.2); border-color:#10b981; color:#6ee7b7;" onclick="fillAndInstantPostPreset('wedding')">⚡ 1-Click Instant Post Wedding Batch &rarr;</button>
                         </div>
                     </div>
 
@@ -450,16 +499,23 @@
                                 <small class="field-hint">Batches &le; 60 mins trigger a CRITICAL PriorityQueue insertion alert.</small>
                             </div>
                             <div class="form-group">
-                                <label for="pickupAddress">Pickup Location Address (Share Live Location) *</label>
+                                <label for="pickupAddress">Pickup Location Address (Share Live GPS or Pick on Map) *</label>
                                 <div class="live-loc-input-group">
-                                    <input type="text" id="pickupAddress" required placeholder="Click 'Share Live Location' or type pickup address..." />
+                                    <input type="text" id="pickupAddress" required placeholder="Click 'Share Live Location' or 'Pick on Map'..." />
                                     <button type="button" class="btn btn-live-loc" onclick="shareDonorLiveLocation()">
                                         📍 Share Live Location
                                     </button>
+                                    <button type="button" class="btn btn-secondary" onclick="toggleDonorMapPicker()" style="white-space:nowrap;">
+                                        🗺️ Pick on Map
+                                    </button>
+                                </div>
+                                <div id="donorMapPickerWrap" class="mini-map-picker-wrap hidden">
+                                    <div class="mini-map-hint">🖱️ Click anywhere on the map below to drop your exact Kitchen Pickup Pin:</div>
+                                    <div id="donorPickerMap" class="mini-picker-map"></div>
                                 </div>
                                 <input type="hidden" id="donorLat" value="12.9756" />
                                 <input type="hidden" id="donorLon" value="77.6066" />
-                                <small class="field-hint" id="donorLiveLocStatus">Click <strong>📍 Share Live Location</strong> to attach your live GPS pickup pin for NGO routing.</small>
+                                <small class="field-hint" id="donorLiveLocStatus">Click <strong>📍 Share Live Location</strong> or <strong>🗺️ Pick on Map</strong> to attach your GPS pickup pin for NGO routing.</small>
                             </div>
                         </div>
 
@@ -613,6 +669,48 @@
                 </div>
             </div>
         </div>
+
+        <!-- ==================== TAB 5: SDG IMPACT ANALYTICS & CERTIFICATES ==================== -->
+        <div id="tab-analytics" class="tab-pane">
+            <div class="arch-grid" style="margin-bottom: 18px;">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2 class="panel-title">📊 Surplus Meals by Donor Category (SDG 2 Breakdown)</h2>
+                            <p class="panel-subtitle">Distribution of food servings across Wedding Halls, University Hostels, Restaurants &amp; Campus Messes.</p>
+                        </div>
+                    </div>
+                    <div id="analyticsDonorTypeBars" class="analytics-bars-wrap">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h2 class="panel-title">♻️ Redistribution &amp; Zero-Landfill Pipeline (SDG 12 Breakdown)</h2>
+                            <p class="panel-subtitle">Real-time status breakdown of all listed food batches from PriorityQueue to Shelter or Biogas Plant.</p>
+                        </div>
+                    </div>
+                    <div id="analyticsStatusBars" class="analytics-bars-wrap">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2 class="panel-title">🏆 Verified SDG 2 &amp; SDG 12 Impact Certificates</h2>
+                        <p class="panel-subtitle">Click <strong>View &amp; Print Certificate</strong> on any completed rescue or biogas-diverted batch to generate an official appreciation certificate.</p>
+                    </div>
+                    <a class="btn btn-secondary" href="/api/export/csv" download="RescueBite_SDG_Impact_Report.csv">📥 Export Full CSV Report</a>
+                </div>
+                <div id="certificatesListContainer" class="batches-grid">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </div>
     </main>
 
     <!-- ==================== CLAIM BATCH MODAL ==================== -->
@@ -660,16 +758,23 @@
                     <input type="text" id="newNgoName" required placeholder="e.g., ISKCON Akshaya Patra — Rajajinagar Hub" />
                 </div>
                 <div class="form-group" style="margin-bottom: 12px;">
-                    <label for="newNgoAddress">Hub Location Address (Share Live Location) *</label>
+                    <label for="newNgoAddress">Hub Location Address (Share Live GPS or Pick on Map) *</label>
                     <div class="live-loc-input-group">
-                        <input type="text" id="newNgoAddress" required value="Rajajinagar West Hub, Near Metro Station" placeholder="Click 'Share Live Location' or type hub address..." />
+                        <input type="text" id="newNgoAddress" required value="Rajajinagar West Hub, Near Metro Station" placeholder="Click 'Share Live Location' or 'Pick on Map'..." />
                         <button type="button" class="btn btn-live-loc" onclick="shareNgoLiveLocation()">
                             📍 Share Live Location
                         </button>
+                        <button type="button" class="btn btn-secondary" onclick="toggleNgoMapPicker()" style="white-space:nowrap;">
+                            🗺️ Pick on Map
+                        </button>
+                    </div>
+                    <div id="ngoMapPickerWrap" class="mini-map-picker-wrap hidden">
+                        <div class="mini-map-hint">🖱️ Click anywhere on the map to drop your NGO Hub GPS Pin:</div>
+                        <div id="ngoPickerMap" class="mini-picker-map"></div>
                     </div>
                     <input type="hidden" id="newNgoLat" value="12.9915" />
                     <input type="hidden" id="newNgoLon" value="77.5521" />
-                    <small class="field-hint" id="ngoLiveLocStatus">Click <strong>📍 Share Live Location</strong> to lock your NGO Hub's live GPS coordinates.</small>
+                    <small class="field-hint" id="ngoLiveLocStatus">Click <strong>📍 Share Live Location</strong> or <strong>🗺️ Pick on Map</strong> to lock your NGO Hub's GPS coordinates.</small>
                 </div>
                 <div class="form-row two-col">
                     <div class="form-group">
@@ -720,8 +825,105 @@
         </div>
     </div>
 
+    <!-- ==================== INTERACTIVE "HOW IT WORKS" FEATURE GUIDE MODAL ==================== -->
+    <div id="howItWorksModal" class="modal-backdrop hidden">
+        <div class="modal-card" style="max-width: 780px; max-height: 88vh; overflow-y: auto;">
+            <div class="modal-header">
+                <div>
+                    <h3>🧭 How RescueBite Works — Interactive Feature &amp; Role Guide</h3>
+                    <div style="font-size: 0.78rem; color: var(--text-secondary);">Follow the arrows (&rarr;) below or click any shortcut button to jump directly to that feature.</div>
+                </div>
+                <button class="modal-close" onclick="closeHowItWorksModal()">&times;</button>
+            </div>
+
+            <div class="guide-grid">
+                <div class="guide-card donor-guide-card">
+                    <div class="guide-card-header">
+                        <span class="auth-card-badge">PORTAL 1 • FOOD DONOR</span>
+                        <button type="button" class="btn-chip" onclick="closeHowItWorksModal(); quickSwitchRole('DONOR');">Open Donor Portal &rarr;</button>
+                    </div>
+                    <h4>🍽️ Food Donor Workflow (Restaurants / Hostels / Wedding Halls)</h4>
+                    <div class="guide-steps-list">
+                        <div class="guide-step-row">
+                            <span class="guide-num">1</span>
+                            <div><strong>Fill or 1-Click Preset:</strong> Choose <em>Wedding Banquet (40m)</em>, <em>Hostel Mess (65m)</em>, or enter custom food servings, weight &amp; expiry minutes.</div>
+                        </div>
+                        <div class="guide-arrow-down">&darr;</div>
+                        <div class="guide-step-row">
+                            <span class="guide-num">2</span>
+                            <div><strong>📍 Share Live Location &amp; FSSAI Hygiene Check:</strong> Lock GPS coordinates &amp; verify the 3 FSSAI hygiene boxes to auto-generate a <strong>4-Digit Handover OTP</strong>.</div>
+                        </div>
+                        <div class="guide-arrow-down">&darr;</div>
+                        <div class="guide-step-row">
+                            <span class="guide-num">3</span>
+                            <div><strong>🚀 Publish to Java PriorityQueue:</strong> Batch is inserted into the Binary Min-Heap &amp; broadcasts an audio/voice alert to the nearest matched NGO.</div>
+                        </div>
+                        <div class="guide-arrow-down">&darr;</div>
+                        <div class="guide-step-row">
+                            <span class="guide-num">4</span>
+                            <div><strong>📦 Track &amp; Share OTP:</strong> In <em>My Posted Batches</em>, copy your 4-digit OTP, watch the live volunteer GPS bar, or chat with the volunteer.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="guide-card ngo-guide-card">
+                    <div class="guide-card-header">
+                        <span class="auth-card-badge ngo-badge">PORTAL 2 • NGO / VOLUNTEER HUB</span>
+                        <button type="button" class="btn-chip" onclick="closeHowItWorksModal(); quickSwitchRole('NGO');">Open NGO Portal &rarr;</button>
+                    </div>
+                    <h4>🏢 NGO &amp; Volunteer Hub Workflow (Shelters &amp; Rescue Teams)</h4>
+                    <div class="guide-steps-list">
+                        <div class="guide-step-row">
+                            <span class="guide-num">1</span>
+                            <div><strong>Monitor Live PriorityQueue &amp; Haversine Map:</strong> The #1 most urgent perishable batch is automatically surfaced at the root (<code>queue.peek()</code>).</div>
+                        </div>
+                        <div class="guide-arrow-down">&darr;</div>
+                        <div class="guide-step-row">
+                            <span class="guide-num">2</span>
+                            <div><strong>🤝 Claim Batch &amp; Dispatch Volunteer:</strong> Check Haversine distance (km) &amp; ETA feasibility, then click <em>Claim Batch &amp; Dispatch</em> in 1 click.</div>
+                        </div>
+                        <div class="guide-arrow-down">&darr;</div>
+                        <div class="guide-step-row">
+                            <span class="guide-num">3</span>
+                            <div><strong>🛵 En Route &amp; 4-Digit OTP Pickup:</strong> Go to <em>NGO Pickup Tracker</em> &rarr; Click <em>Mark Volunteer En Route</em> &rarr; Verify the Donor's 4-Digit OTP at the kitchen gate.</div>
+                        </div>
+                        <div class="guide-arrow-down">&darr;</div>
+                        <div class="guide-step-row">
+                            <span class="guide-num">4</span>
+                            <div><strong>✅ Complete Shelter Delivery (SDG 2 &amp; 12):</strong> Click <em>Verify Shelter Handover</em> to update rescued meals &amp; CO₂ saved (or divert expired food to Biogas).</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-actions" style="justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.76rem; color: var(--text-secondary);">💡 Tip: Use the <strong>🍽️ Donor View | 🏢 NGO View</strong> pill in the top bar anytime for instant 1-click switching!</span>
+                <button type="button" class="btn btn-primary" onclick="closeHowItWorksModal()">Got It, Continue &rarr;</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SDG 2 & SDG 12 IMPACT CERTIFICATE MODAL ==================== -->
+    <div id="certificateModal" class="modal-backdrop hidden">
+        <div class="modal-card cert-modal-card">
+            <div class="modal-header no-print">
+                <h3>🏆 Verified SDG 2 &amp; SDG 12 Impact Certificate</h3>
+                <button class="modal-close" onclick="closeCertificateModal()">&times;</button>
+            </div>
+
+            <div id="printableCertificateArea" class="certificate-sheet">
+                <!-- Populated dynamically -->
+            </div>
+
+            <div class="modal-actions no-print">
+                <button type="button" class="btn btn-secondary" onclick="closeCertificateModal()">Close</button>
+                <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ Print / Save PDF Certificate</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-    <script src="/js/app.js?v=10"></script>
+    <script src="/js/app.js?v=14"></script>
 </body>
 </html>

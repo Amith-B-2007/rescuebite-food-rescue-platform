@@ -114,6 +114,7 @@ function renderAll() {
     renderBatchesGrid();
     renderTrackerView();
     renderDonorBatchesView();
+    renderAnalyticsView();
     renderMapMarkers();
     updatePriorityPreview();
 }
@@ -387,7 +388,10 @@ function renderTrackerView() {
         } else if (b.status === 'PICKED_UP') {
             nextActionBtn = `<button class="btn btn-primary" onclick="advanceBatchStatus('${b.id}', 'DELIVERED')">✅ Verify Shelter Handover (Complete SDG 2 Rescue)</button>`;
         } else if (b.status === 'DELIVERED') {
-            nextActionBtn = `<span class="urgency-pill COMPLETED">✓ DELIVERED • ${b.servings} Meals Rescued (OTP ${escapeHtml(b.pickupOtp || '')} Verified)</span>`;
+            nextActionBtn = `
+                <span class="urgency-pill COMPLETED">✓ DELIVERED • ${b.servings} Meals Rescued</span>
+                <button type="button" class="btn btn-primary" onclick="openCertificateModal('${b.id}')">🏆 View SDG Certificate</button>
+            `;
         }
 
         return `
@@ -706,7 +710,7 @@ function renderDonorBatchesView() {
                     <div>
                         <span class="mono-badge">${b.id}</span>
                         <strong style="font-size: 1rem; margin-left: 8px;">${escapeHtml(b.foodTitle)}</strong>
-                        <span class="otp-badge" style="margin-left: 8px;">🔐 Handover OTP: ${escapeHtml(b.pickupOtp || '1234')}</span>
+                        <span class="otp-badge" style="margin-left: 8px; cursor:pointer;" onclick="copyBatchOtp('${escapeHtml(b.pickupOtp || '1234')}', '${b.id}')" title="Click to copy Handover OTP">🔐 Handover OTP: ${escapeHtml(b.pickupOtp || '1234')} 📋</span>
                         <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px;">
                             Donor Kitchen: <strong>${escapeHtml(b.donorName)}</strong> • <strong>${b.servings} servings (${b.weightKg} kg)</strong> • 📍 ${escapeHtml(b.pickupAddress)}
                             <br>🎯 <strong>Smart Auto-Matched Nearest NGO:</strong> <span style="color:#34d399; font-weight:600;">${escapeHtml(b.recommendedNgoName || 'Robin Hood Army')} (${b.recommendedNgoDistKm || b.distanceKm} km • ~${b.recommendedNgoEtaMins || b.etaMinutes}m ETA)</span>
@@ -715,6 +719,8 @@ function renderDonorBatchesView() {
                     </div>
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                         <button type="button" class="btn btn-secondary" onclick="openLiveChatModal('${b.id}')">💬 Live Chat (${(b.chatMessages || []).length})</button>
+                        ${isAvailable ? `<button type="button" class="btn btn-primary" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);" onclick="quickSwitchRole('NGO'); setTimeout(()=>openClaimModal('${b.id}'), 180);">🏢 Switch to NGO to Claim &rarr;</button>` : ''}
+                        ${(b.status === 'DELIVERED' || b.status === 'COMPOST_DIVERTED') ? `<button type="button" class="btn btn-primary" onclick="openCertificateModal('${b.id}')">🏆 View SDG Certificate</button>` : ''}
                         ${statusBadge}
                     </div>
                 </div>
@@ -726,17 +732,26 @@ function renderDonorBatchesView() {
 }
 
 function handleRoleLogin(e, role) {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     appState.currentRole = role;
     const overlay = document.getElementById('authPortalOverlay');
+    const closeBtn = document.getElementById('closeAuthOverlayBtn');
+    if (closeBtn) closeBtn.style.display = 'inline-flex';
     const roleBadge = document.getElementById('activeUserRoleBadge');
     const subtitle = document.getElementById('portalHeaderSubtitle');
+    const qDonor = document.getElementById('quickBtnDonor');
+    const qNgo = document.getElementById('quickBtnNgo');
+    const navSwitchBtn = document.getElementById('navInstantSwitchBtn');
 
     if (role === 'DONOR') {
-        const org = document.getElementById('donorLoginOrg')?.value.trim() || 'Food Donor Partner';
+        const org = document.getElementById('donorLoginOrg')?.value.trim() || 'Grand Royal Convention Hall';
         if (overlay) overlay.classList.add('hidden');
         document.querySelectorAll('.role-ngo-only').forEach(el => el.classList.add('hidden'));
         document.querySelectorAll('.role-donor-only').forEach(el => el.classList.remove('hidden'));
+
+        if (qDonor) qDonor.classList.add('active');
+        if (qNgo) qNgo.classList.remove('active');
+        if (navSwitchBtn) navSwitchBtn.innerHTML = '⇄ Switch to NGO View';
 
         if (subtitle) subtitle.textContent = `Food Donor Portal — ${org}`;
         if (roleBadge) {
@@ -747,8 +762,9 @@ function handleRoleLogin(e, role) {
         }
         const donorNameInput = document.getElementById('donorName');
         if (donorNameInput) donorNameInput.value = org;
+        updateWorkflowGuideBanner('DONOR');
         switchTab('donor');
-        showToast('SUCCESS', 'Logged in as Food Donor', `Showing Donor-only features for ${org}.`);
+        showToast('SUCCESS', 'Logged in as Food Donor', `Showing Donor portal for ${org}.`);
     } else {
         const hubVal = document.getElementById('ngoLoginHubSelect')?.value;
         if (hubVal) {
@@ -765,6 +781,10 @@ function handleRoleLogin(e, role) {
         document.querySelectorAll('.role-donor-only').forEach(el => el.classList.add('hidden'));
         document.querySelectorAll('.role-ngo-only').forEach(el => el.classList.remove('hidden'));
 
+        if (qNgo) qNgo.classList.add('active');
+        if (qDonor) qDonor.classList.remove('active');
+        if (navSwitchBtn) navSwitchBtn.innerHTML = '⇄ Switch to Donor View';
+
         if (subtitle) subtitle.textContent = `NGO & Volunteer Redistribution Command Center`;
         if (roleBadge) {
             roleBadge.textContent = `🏢 Logged in: ${appState.ngoHub.name}`;
@@ -772,6 +792,7 @@ function handleRoleLogin(e, role) {
             roleBadge.style.color = '#93c5fd';
             roleBadge.style.borderColor = 'rgba(59, 130, 246, 0.35)';
         }
+        updateWorkflowGuideBanner('NGO');
         switchTab('dashboard');
         hasInitialMapFit = false;
         fetchBackendState(false);
@@ -781,8 +802,101 @@ function handleRoleLogin(e, role) {
                 fitAllMapPins();
             }
         }, 150);
-        showToast('SUCCESS', 'Logged in as NGO / Volunteer Hub', `Showing NGO-only features for ${appState.ngoHub.name}.`);
+        showToast('SUCCESS', 'Logged in as NGO / Volunteer Hub', `Showing NGO Command Center for ${appState.ngoHub.name}.`);
     }
+}
+
+function quickSwitchRole(role) {
+    handleRoleLogin(null, role);
+}
+
+function toggleOtherRoleInstant() {
+    const nextRole = appState.currentRole === 'DONOR' ? 'NGO' : 'DONOR';
+    handleRoleLogin(null, nextRole);
+}
+
+function updateWorkflowGuideBanner(role) {
+    const tag = document.getElementById('workflowRoleTag');
+    const steps = document.getElementById('workflowStepsInline');
+    const switchBtn = document.getElementById('wfSwitchRoleBtn');
+    if (!tag || !steps) return;
+
+    if (role === 'DONOR') {
+        tag.textContent = '🍽️ DONOR FLOW';
+        tag.className = 'workflow-pill-tag donor-tag';
+        steps.innerHTML = `
+            <span class="wf-step active" onclick="switchTab('donor')">1. Fill or 1-Click Preset</span>
+            <span class="wf-arrow">&rarr;</span>
+            <span class="wf-step" onclick="shareDonorLiveLocation()">2. 📍 Share Live GPS Location</span>
+            <span class="wf-arrow">&rarr;</span>
+            <span class="wf-step" onclick="switchTab('donor')">3. 🚀 Publish to PriorityQueue</span>
+            <span class="wf-arrow">&rarr;</span>
+            <span class="wf-step" onclick="switchTab('donor-batches')">4. 📦 Track &amp; Share 4-Digit OTP</span>
+        `;
+        if (switchBtn) switchBtn.innerHTML = '⇄ Switch to NGO Portal &rarr;';
+    } else {
+        tag.textContent = '🏢 NGO FLOW';
+        tag.className = 'workflow-pill-tag ngo-tag';
+        steps.innerHTML = `
+            <span class="wf-step active" onclick="focusHeadBatch()">1. Inspect #1 Urgent Batch</span>
+            <span class="wf-arrow">&rarr;</span>
+            <span class="wf-step" onclick="quickClaimHeadBatch()">2. 🤝 Claim &amp; Dispatch Volunteer</span>
+            <span class="wf-arrow">&rarr;</span>
+            <span class="wf-step" onclick="switchTab('tracker')">3. 🔐 Verify 4-Digit Donor OTP</span>
+            <span class="wf-arrow">&rarr;</span>
+            <span class="wf-step" onclick="switchTab('tracker')">4. ✅ Complete Shelter Delivery</span>
+        `;
+        if (switchBtn) switchBtn.innerHTML = '⇄ Switch to Donor Portal &rarr;';
+    }
+}
+
+function focusHeadBatch() {
+    const head = appState.batches.find(b => b.id === appState.headBatchId) ||
+                 appState.batches.find(b => b.status === 'AVAILABLE' && b.secondsUntilExpiry > 0) ||
+                 appState.batches[0];
+    if (!head) return;
+    if (appState.currentRole === 'DONOR') {
+        switchTab('donor-batches');
+    } else {
+        focusBatchOnMap(head.id);
+    }
+}
+
+function quickClaimHeadBatch() {
+    if (appState.currentRole === 'DONOR') {
+        quickSwitchRole('NGO');
+    }
+    const head = appState.batches.find(b => b.id === appState.headBatchId && b.status === 'AVAILABLE' && b.secondsUntilExpiry > 0) ||
+                 appState.batches.find(b => b.status === 'AVAILABLE' && b.secondsUntilExpiry > 0);
+    if (!head) {
+        showToast('INFO', 'No Unclaimed Batches', 'All active batches are already claimed! Click "⚡ Quick Demo Food Drop" to add one.');
+        return;
+    }
+    openClaimModal(head.id);
+}
+
+async function fillAndInstantPostPreset(type) {
+    fillDonorPreset(type);
+    await submitDonorBatch(new Event('submit'));
+}
+
+function openHowItWorksModal() {
+    document.getElementById('howItWorksModal')?.classList.remove('hidden');
+}
+
+function closeHowItWorksModal() {
+    document.getElementById('howItWorksModal')?.classList.add('hidden');
+}
+
+function closeAuthPortalOverlay() {
+    document.getElementById('authPortalOverlay')?.classList.add('hidden');
+}
+
+function copyBatchOtp(otp, batchId) {
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(otp).catch(() => {});
+    }
+    showToast('SUCCESS', `🔐 OTP ${otp} Copied!`, `Handover OTP for Batch ${batchId} copied to clipboard.`);
 }
 
 function switchRoleDefaultTab() {
@@ -968,6 +1082,8 @@ async function confirmClaimBatch(e) {
         if (!res.ok) throw new Error('Claim failed');
         closeClaimModal();
         await fetchBackendState(false);
+        switchTab('tracker');
+        showToast('SUCCESS', `Batch ${batchId} Claimed!`, `Volunteer ${volunteerName} assigned. Opened NGO Pickup Tracker to advance status.`);
     } catch (err) {
         alert('Could not claim batch: ' + err.message);
     }
@@ -1457,6 +1573,7 @@ const I18N_DICT = {
         tabArch: 'Java PriorityQueue & SQL',
         tabPostFood: 'Post Surplus Food',
         tabMyBatches: 'My Posted Batches & Pickup Status',
+        tabAnalytics: '📊 SDG Impact Analytics & Certificates',
         kpiHead: '#1 Urgent Head Batch',
         kpiActive: 'Active Queue Batches',
         kpiAvailable: 'Available Surplus Meals',
@@ -1485,6 +1602,7 @@ const I18N_DICT = {
         tabArch: 'ಜಾವಾ PriorityQueue ಮತ್ತು SQL',
         tabPostFood: 'ಹೆಚ್ಚುವರಿ ಆಹಾರ ಸೇರಿಸಿ',
         tabMyBatches: 'ನನ್ನ ಆಹಾರ ಬ್ಯಾಚ್‌ಗಳು ಮತ್ತು ಸ್ಥಿತಿ',
+        tabAnalytics: '📊 ಎಸ್‌ಡಿಜಿ ವಿಶ್ಲೇಷಣೆ ಮತ್ತು ಪ್ರಮಾಣಪತ್ರಗಳು',
         kpiHead: '#1 ಅತಿ ತುರ್ತು ಆಹಾರ ಬ್ಯಾಚ್',
         kpiActive: 'ಸಕ್ರಿಯ ಆಹಾರ ಬ್ಯಾಚ್‌ಗಳು',
         kpiAvailable: 'ಲಭ್ಯವಿರುವ ಊಟಗಳು',
@@ -1513,6 +1631,7 @@ const I18N_DICT = {
         tabArch: 'जावा PriorityQueue और SQL',
         tabPostFood: 'अधिशेष भोजन पोस्ट करें',
         tabMyBatches: 'मेरे पोस्ट किए गए बैच और स्थिति',
+        tabAnalytics: '📊 एसडीजी विश्लेषण और प्रमाणपत्र',
         kpiHead: '#1 सबसे जरूरी बैच',
         kpiActive: 'सक्रिय कतार बैच',
         kpiAvailable: 'उपलब्ध भोजन (सर्विंग्स)',
@@ -1541,4 +1660,291 @@ function setAppLanguage(lang) {
 
     const langNames = { en: 'English', kn: 'ಕನ್ನಡ (Kannada)', hi: 'हिन्दी (Hindi)' };
     showToast('INFO', '🌐 Language Switched', `Active UI Language: ${langNames[lang] || lang}`);
+}
+
+// ==================== FEATURE 7: 1-CLICK RESET DEMO STATE ====================
+async function resetDemoState() {
+    try {
+        const res = await fetch('/api/reset', { method: 'POST' });
+        if (!res.ok) throw new Error('Reset failed');
+        vehicleProgressByBatchId = {};
+        hasInitialMapFit = false;
+        await fetchBackendState(false);
+        showToast('SUCCESS', '🔄 Demo State Restored!', 'All 9 initial demo food batches (FB-101 to FB-109) and timers have been reset to fresh state.');
+    } catch (err) {
+        alert('Could not reset demo state: ' + err.message);
+    }
+}
+
+// ==================== FEATURE 8: CLICK-ON-MAP LOCATION PICKERS (DONOR & NGO) ====================
+let donorPickerMapInstance = null;
+let donorPickerMarker = null;
+let ngoPickerMapInstance = null;
+let ngoPickerMarker = null;
+
+async function reverseGeocodeCoords(lat, lon, fallbackLabel) {
+    try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`);
+        if (res.ok) {
+            const data = await res.json();
+            if (data && data.display_name) {
+                return data.display_name.split(',').slice(0, 4).join(', ');
+            }
+        }
+    } catch (_) {}
+    return `${fallbackLabel} (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+}
+
+function toggleDonorMapPicker() {
+    const wrap = document.getElementById('donorMapPickerWrap');
+    if (!wrap) return;
+    wrap.classList.toggle('hidden');
+    if (wrap.classList.contains('hidden')) return;
+
+    setTimeout(() => {
+        if (!donorPickerMapInstance && typeof L !== 'undefined') {
+            const initLat = parseFloat(document.getElementById('donorLat')?.value || 12.9756);
+            const initLon = parseFloat(document.getElementById('donorLon')?.value || 77.6066);
+            donorPickerMapInstance = L.map('donorPickerMap').setView([initLat, initLon], 13);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(donorPickerMapInstance);
+            donorPickerMarker = L.marker([initLat, initLon]).addTo(donorPickerMapInstance);
+
+            donorPickerMapInstance.on('click', async (e) => {
+                const { lat, lng } = e.latlng;
+                donorPickerMarker.setLatLng([lat, lng]);
+                document.getElementById('donorLat').value = lat.toFixed(5);
+                document.getElementById('donorLon').value = lng.toFixed(5);
+                const statusEl = document.getElementById('donorLiveLocStatus');
+                if (statusEl) {
+                    statusEl.style.color = '#38bdf8';
+                    statusEl.innerHTML = `📡 Resolving clicked map pin (${lat.toFixed(4)}, ${lng.toFixed(4)})...`;
+                }
+                const addr = await reverseGeocodeCoords(lat, lng, 'Custom Map Pickup Pin, Bengaluru');
+                document.getElementById('pickupAddress').value = addr;
+                if (statusEl) {
+                    statusEl.style.color = '#34d399';
+                    statusEl.innerHTML = `✅ <strong>Map Pin Locked:</strong> ${escapeHtml(addr)} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                }
+                showToast('SUCCESS', '🗺️ Kitchen Pickup Pin Dropped', addr);
+            });
+        } else if (donorPickerMapInstance) {
+            donorPickerMapInstance.invalidateSize();
+        }
+    }, 100);
+}
+
+function toggleNgoMapPicker() {
+    const wrap = document.getElementById('ngoMapPickerWrap');
+    if (!wrap) return;
+    wrap.classList.toggle('hidden');
+    if (wrap.classList.contains('hidden')) return;
+
+    setTimeout(() => {
+        if (!ngoPickerMapInstance && typeof L !== 'undefined') {
+            const initLat = parseFloat(document.getElementById('newNgoLat')?.value || 12.9915);
+            const initLon = parseFloat(document.getElementById('newNgoLon')?.value || 77.5521);
+            ngoPickerMapInstance = L.map('ngoPickerMap').setView([initLat, initLon], 13);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(ngoPickerMapInstance);
+            ngoPickerMarker = L.marker([initLat, initLon]).addTo(ngoPickerMapInstance);
+
+            ngoPickerMapInstance.on('click', async (e) => {
+                const { lat, lng } = e.latlng;
+                ngoPickerMarker.setLatLng([lat, lng]);
+                document.getElementById('newNgoLat').value = lat.toFixed(5);
+                document.getElementById('newNgoLon').value = lng.toFixed(5);
+                const statusEl = document.getElementById('ngoLiveLocStatus');
+                if (statusEl) {
+                    statusEl.style.color = '#38bdf8';
+                    statusEl.innerHTML = `📡 Resolving clicked NGO Hub pin (${lat.toFixed(4)}, ${lng.toFixed(4)})...`;
+                }
+                const addr = await reverseGeocodeCoords(lat, lng, 'Custom NGO Hub Pin, Bengaluru');
+                document.getElementById('newNgoAddress').value = addr;
+                if (statusEl) {
+                    statusEl.style.color = '#34d399';
+                    statusEl.innerHTML = `✅ <strong>NGO Hub Map Pin Locked:</strong> ${escapeHtml(addr)}`;
+                }
+                showToast('SUCCESS', '🗺️ NGO Hub Pin Dropped', addr);
+            });
+        } else if (ngoPickerMapInstance) {
+            ngoPickerMapInstance.invalidateSize();
+        }
+    }, 100);
+}
+
+// ==================== FEATURE 9: SDG IMPACT ANALYTICS & PRINTABLE CERTIFICATES ====================
+function renderAnalyticsView() {
+    const donorBarsEl = document.getElementById('analyticsDonorTypeBars');
+    const statusBarsEl = document.getElementById('analyticsStatusBars');
+    const certsListEl = document.getElementById('certificatesListContainer');
+    if (!donorBarsEl || !statusBarsEl || !certsListEl) return;
+
+    const typeMap = {
+        'EVENT_HALL': { label: '🏛️ Wedding & Event Halls', servings: 0, kg: 0, color: '#10b981' },
+        'HOSTEL': { label: '🏫 University & College Hostels', servings: 0, kg: 0, color: '#3b82f6' },
+        'RESTAURANT': { label: '🍽️ Restaurants & Bakeries', servings: 0, kg: 0, color: '#f59e0b' },
+        'CAMPUS_MESS': { label: '🏢 Corporate & Tech Park Messes', servings: 0, kg: 0, color: '#8b5cf6' },
+        'HOTEL': { label: '🏨 Hotels & Fresh Marts', servings: 0, kg: 0, color: '#14b8a6' }
+    };
+
+    let totalServings = 0;
+    appState.batches.forEach(b => {
+        totalServings += b.servings;
+        const entry = typeMap[b.donorType] || typeMap['RESTAURANT'];
+        entry.servings += b.servings;
+        entry.kg += b.weightKg;
+    });
+
+    donorBarsEl.innerHTML = Object.values(typeMap).map(item => {
+        const pct = totalServings > 0 ? Math.round((item.servings / totalServings) * 100) : 0;
+        return `
+            <div class="analytics-bar-row">
+                <div class="analytics-bar-top">
+                    <span>${item.label}</span>
+                    <strong>${item.servings} servings (${item.kg.toFixed(1)} kg) • ${pct}%</strong>
+                </div>
+                <div class="analytics-bar-track">
+                    <div class="analytics-bar-fill" style="width:${Math.max(4, pct)}%; background:${item.color};"></div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    const statusBuckets = [
+        { key: 'AVAILABLE', label: '⏳ Available in Java PriorityQueue', count: 0, servings: 0, color: '#f59e0b' },
+        { key: 'IN_TRANSIT', label: '🛵 Claimed / Volunteer En Route / Picked Up', count: 0, servings: 0, color: '#3b82f6' },
+        { key: 'DELIVERED', label: '✅ Delivered to Shelters (SDG 2 Zero Hunger)', count: 0, servings: 0, color: '#10b981' },
+        { key: 'BIOGAS', label: '♻️ Biogas & Organic Compost Diverted (SDG 12)', count: 0, servings: 0, color: '#14b8a6' }
+    ];
+
+    appState.batches.forEach(b => {
+        if (b.status === 'DELIVERED') {
+            statusBuckets[2].count++;
+            statusBuckets[2].servings += b.servings;
+        } else if (b.status === 'COMPOST_DIVERTED' || b.status === 'EXPIRED' || b.secondsUntilExpiry <= 0) {
+            statusBuckets[3].count++;
+            statusBuckets[3].servings += b.servings;
+        } else if (b.status === 'AVAILABLE') {
+            statusBuckets[0].count++;
+            statusBuckets[0].servings += b.servings;
+        } else {
+            statusBuckets[1].count++;
+            statusBuckets[1].servings += b.servings;
+        }
+    });
+
+    const totalBatches = Math.max(1, appState.batches.length);
+    statusBarsEl.innerHTML = statusBuckets.map(st => {
+        const pct = Math.round((st.count / totalBatches) * 100);
+        return `
+            <div class="analytics-bar-row">
+                <div class="analytics-bar-top">
+                    <span>${st.label}</span>
+                    <strong>${st.count} batches (${st.servings} servings) • ${pct}%</strong>
+                </div>
+                <div class="analytics-bar-track">
+                    <div class="analytics-bar-fill" style="width:${Math.max(4, pct)}%; background:${st.color};"></div>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    certsListEl.innerHTML = appState.batches.map(b => {
+        const co2 = (b.weightKg * 2.5).toFixed(1);
+        const isCompleted = b.status === 'DELIVERED' || b.status === 'COMPOST_DIVERTED' || b.status === 'PICKED_UP';
+        const badgeText = b.status === 'COMPOST_DIVERTED' ? '♻️ SDG 12 BIOGAS VERIFIED' : (isCompleted ? '🏆 SDG 2 & 12 RESCUE VERIFIED' : '⏳ ACTIVE / IN-PROGRESS');
+        return `
+            <div class="batch-card">
+                <div>
+                    <div class="batch-card-top">
+                        <span class="mono-badge">${b.id}</span>
+                        <span class="urgency-pill ${isCompleted ? 'COMPLETED' : b.urgencyLevel}">${badgeText}</span>
+                    </div>
+                    <h3 class="batch-title" style="margin-top:8px;">${escapeHtml(b.donorName)}</h3>
+                    <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:4px;">${escapeHtml(b.foodTitle)}</div>
+                </div>
+                <div class="batch-metrics">
+                    <div class="metric-box"><span>MEALS</span><strong>${b.servings} Servings</strong></div>
+                    <div class="metric-box"><span>FOOD SAVED</span><strong>${b.weightKg} kg</strong></div>
+                    <div class="metric-box"><span>CO₂ PREVENTED</span><strong style="color:#34d399;">-${co2} kg CO₂e</strong></div>
+                </div>
+                <div class="batch-footer">
+                    <span style="font-size:0.74rem; color:var(--text-secondary);">Partner: <strong>${escapeHtml(b.claimedByNgo || b.recommendedNgoName || 'Robin Hood Army')}</strong></span>
+                    <button type="button" class="btn btn-primary" onclick="openCertificateModal('${b.id}')">🏆 View &amp; Print Certificate</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function openCertificateModal(batchId) {
+    const b = appState.batches.find(x => x.id === batchId) || appState.batches[0];
+    if (!b) return;
+
+    const co2 = (b.weightKg * 2.5).toFixed(1);
+    const partnerNgo = b.claimedByNgo || b.recommendedNgoName || appState.ngoHub.name;
+    const volunteer = b.volunteerName || 'Verified Rescue Volunteer';
+    const isCompost = b.status === 'COMPOST_DIVERTED';
+    const certDate = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+
+    const area = document.getElementById('printableCertificateArea');
+    if (area) {
+        area.innerHTML = `
+            <div class="cert-border-inner">
+                <div class="cert-top-row">
+                    <span class="cert-sdg-pill">UN SDG 2 • ZERO HUNGER</span>
+                    <span class="cert-id-tag">CERTIFICATE ID: CERT-${b.id}-2026</span>
+                    <span class="cert-sdg-pill">UN SDG 12 • ZERO LANDFILL WASTE</span>
+                </div>
+                <div class="cert-title">CERTIFICATE OF SUSTAINABILITY &amp; FOOD RESCUE IMPACT</div>
+                <div class="cert-subtitle">Issued by <strong>RescueBite — Java PriorityQueue Surplus Food Redistribution Network</strong></div>
+
+                <div class="cert-present-text">This official certificate is proudly presented to</div>
+                <div class="cert-donor-name">${escapeHtml(b.donorName)}</div>
+                <div class="cert-reason">
+                    for contributing <strong>${escapeHtml(b.foodTitle)}</strong> under FSSAI hygiene compliance
+                    ${isCompost ? 'and diverting organic food resources to zero-landfill biogas &amp; compost recovery' : 'and rescuing fresh edible meals before expiry'}
+                    in partnership with <strong>${escapeHtml(partnerNgo)}</strong>.
+                </div>
+
+                <div class="cert-stats-grid">
+                    <div class="cert-stat-box">
+                        <span>MEALS RESCUED (SDG 2)</span>
+                        <strong>${b.servings} Meals</strong>
+                    </div>
+                    <div class="cert-stat-box">
+                        <span>FOOD WASTE PREVENTED</span>
+                        <strong>${b.weightKg} kg</strong>
+                    </div>
+                    <div class="cert-stat-box">
+                        <span>CARBON FOOTPRINT SAVED</span>
+                        <strong>-${co2} kg CO₂e</strong>
+                    </div>
+                    <div class="cert-stat-box">
+                        <span>HANDOVER OTP VERIFIED</span>
+                        <strong>🔐 OTP #${escapeHtml(b.pickupOtp || '1234')}</strong>
+                    </div>
+                </div>
+
+                <div class="cert-footer-row">
+                    <div>
+                        <div class="cert-sign-line">${escapeHtml(volunteer)}</div>
+                        <div class="cert-sign-label">Lead Rescue Coordinator (${escapeHtml(partnerNgo)})</div>
+                    </div>
+                    <div class="cert-seal">
+                        🛡️ FSSAI &amp; SDG<br>VERIFIED
+                    </div>
+                    <div>
+                        <div class="cert-sign-line">${certDate}</div>
+                        <div class="cert-sign-label">Date of Verification • Batch ${b.id}</div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    document.getElementById('certificateModal')?.classList.remove('hidden');
+}
+
+function closeCertificateModal() {
+    document.getElementById('certificateModal')?.classList.add('hidden');
 }

@@ -1569,3 +1569,431 @@ code, pre, .mono-tag, .mono-badge {
     padding: 10px 12px;
     font-size: 0.85rem;
 }
+
+/* ==================== CONVENIENCE UI: 1-CLICK ROLE SWITCHER & WORKFLOW GUIDE BAR ==================== */
+.quick-role-switcher {
+    display: inline-flex;
+    align-items: center;
+    background: #0a101d;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+}
+
+.role-switch-btn {
+    background: transparent;
+    color: var(--text-secondary);
+    border: none;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.role-switch-btn:hover {
+    color: var(--text-primary);
+}
+
+#quickBtnDonor.active {
+    background: linear-gradient(135deg, var(--emerald), var(--emerald-dark));
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4);
+}
+
+#quickBtnNgo.active {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
+}
+
+.workflow-guide-bar {
+    background: linear-gradient(90deg, rgba(17, 26, 46, 0.96), rgba(23, 35, 61, 0.92));
+    border: 1px solid rgba(59, 130, 246, 0.32);
+    border-radius: var(--radius-md);
+    padding: 10px 16px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+.workflow-guide-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.workflow-pill-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(59, 130, 246, 0.2);
+    color: #93c5fd;
+    border: 1px solid rgba(59, 130, 246, 0.4);
+    white-space: nowrap;
+}
+
+.workflow-pill-tag.donor-tag {
+    background: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
+    border-color: rgba(16, 185, 129, 0.4);
+}
+
+.workflow-steps-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+}
+
+.wf-step {
+    background: rgba(255, 255, 255, 0.05);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.wf-step:hover, .wf-step.active {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.45);
+    color: #6ee7b7;
+    transform: translateY(-1px);
+}
+
+.wf-arrow {
+    color: #64748b;
+    font-weight: 800;
+}
+
+.workflow-guide-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ==================== HOW IT WORKS MODAL ==================== */
+.guide-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 8px;
+}
+
+.guide-card {
+    background: #0b1221;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 16px;
+}
+
+.donor-guide-card {
+    border-top: 3px solid var(--emerald);
+}
+
+.ngo-guide-card {
+    border-top: 3px solid var(--blue);
+}
+
+.guide-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.guide-card h4 {
+    font-size: 0.92rem;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+}
+
+.guide-steps-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.guide-step-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+}
+
+.guide-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+    font-weight: 800;
+    font-size: 0.74rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.ngo-guide-card .guide-num {
+    background: rgba(59, 130, 246, 0.22);
+    color: #93c5fd;
+}
+
+.guide-arrow-down {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    line-height: 1;
+}
+
+@media (max-width: 900px) {
+    .guide-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ==================== MINI MAP LOCATION PICKERS ==================== */
+.mini-map-picker-wrap {
+    margin-top: 8px;
+    background: #080f1e;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 10px;
+    padding: 8px;
+}
+
+.mini-map-hint {
+    font-size: 0.74rem;
+    color: #93c5fd;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.mini-picker-map {
+    width: 100%;
+    height: 210px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    cursor: crosshair;
+}
+
+/* ==================== SDG ANALYTICS CHARTS ==================== */
+.analytics-bars-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 8px;
+}
+
+.analytics-bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.analytics-bar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: #e2e8f0;
+}
+
+.analytics-bar-track {
+    width: 100%;
+    height: 10px;
+    background: #09101d;
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.analytics-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.5s ease;
+}
+
+/* ==================== PRINTABLE SDG IMPACT CERTIFICATE ==================== */
+.cert-modal-card {
+    max-width: 760px;
+}
+
+.certificate-sheet {
+    background: linear-gradient(135deg, #0d192b 0%, #091220 100%);
+    border: 2px solid #dda63a;
+    border-radius: 14px;
+    padding: 14px;
+    color: #f8fafc;
+}
+
+.cert-border-inner {
+    border: 1px dashed rgba(221, 166, 58, 0.55);
+    border-radius: 10px;
+    padding: 24px;
+    text-align: center;
+}
+
+.cert-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.cert-sdg-pill {
+    background: rgba(221, 166, 58, 0.18);
+    color: #f6c453;
+    border: 1px solid rgba(221, 166, 58, 0.45);
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.cert-id-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: #94a3b8;
+}
+
+.cert-title {
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: #f6c453;
+    letter-spacing: 0.03em;
+}
+
+.cert-subtitle {
+    font-size: 0.78rem;
+    color: #94a3b8;
+    margin-top: 4px;
+}
+
+.cert-present-text {
+    font-size: 0.8rem;
+    color: #cbd5e1;
+    margin-top: 18px;
+}
+
+.cert-donor-name {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: #34d399;
+    margin: 6px 0 10px;
+}
+
+.cert-reason {
+    font-size: 0.84rem;
+    color: #e2e8f0;
+    max-width: 610px;
+    margin: 0 auto 18px;
+    line-height: 1.5;
+}
+
+.cert-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 22px;
+}
+
+.cert-stat-box {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 8px;
+    padding: 10px 8px;
+}
+
+.cert-stat-box span {
+    display: block;
+    font-size: 0.65rem;
+    color: #94a3b8;
+    font-weight: 700;
+}
+
+.cert-stat-box strong {
+    font-size: 0.96rem;
+    color: #f8fafc;
+    margin-top: 3px;
+    display: block;
+}
+
+.cert-footer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 10px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.cert-sign-line {
+    font-weight: 700;
+    font-size: 0.86rem;
+    color: #f8fafc;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.4);
+    padding-bottom: 3px;
+    margin-bottom: 4px;
+}
+
+.cert-sign-label {
+    font-size: 0.7rem;
+    color: #94a3b8;
+}
+
+.cert-seal {
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(16, 185, 129, 0.28), rgba(16, 185, 129, 0.08));
+    border: 2px solid #10b981;
+    color: #6ee7b7;
+    font-size: 0.65rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.25;
+}
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    #certificateModal, #printableCertificateArea, #printableCertificateArea * {
+        visibility: visible;
+    }
+    #certificateModal {
+        position: absolute;
+        inset: 0;
+        background: #ffffff !important;
+        padding: 0;
+    }
+    .no-print {
+        display: none !important;
+    }
+}

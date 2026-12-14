@@ -12,7 +12,7 @@ if %ERRORLEVEL% EQU 0 (
     set "JAVA_CMD=%JAVA_BIN%\java.exe"
 )
 
-echo [1/2] Compiling Java PriorityQueue Backend & Geo-Distance Engine...
+echo [1/2] Compiling Java PriorityQueue Backend ^& Geo-Distance Engine...
 if not exist "target\classes" mkdir "target\classes"
 "%JAVAC_CMD%" -d "target\classes" src\main\java\com\foodrescue\util\DistanceCalculator.java src\main\java\com\foodrescue\model\FoodBatch.java src\main\java\com\foodrescue\model\AlertEvent.java src\main\java\com\foodrescue\service\ExpiryPriorityQueueService.java src\main\java\com\foodrescue\FoodRescueServer.java
 

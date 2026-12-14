@@ -58,6 +58,7 @@ public class FoodRescueServer {
         server.createContext("/api/ngos", FoodRescueServer::handleAddNgoHub);
         server.createContext("/api/export/csv", FoodRescueServer::handleExportCsv);
         server.createContext("/api/chat", FoodRescueServer::handleChatMessage);
+        server.createContext("/api/reset", FoodRescueServer::handleResetDemoState);
 
         // Static Web Assets
         server.createContext("/", FoodRescueServer::handleStaticFiles);
@@ -422,6 +423,16 @@ public class FoodRescueServer {
 
         queueService.addChatMessage(batchId, senderRole, senderName, message);
         sendJson(exchange, 201, "{\"status\":\"sent\"}");
+    }
+
+    private static void handleResetDemoState(HttpExchange exchange) throws IOException {
+        addCorsHeaders(exchange);
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+        queueService.resetDemoState();
+        sendJson(exchange, 200, "{\"status\":\"reset\"}");
     }
 
     private static String toBatchJson(FoodBatch b, int queueRank, double distanceKm, int etaMinutes, boolean feasible) {

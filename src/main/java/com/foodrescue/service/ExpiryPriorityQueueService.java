@@ -560,6 +560,33 @@ public class ExpiryPriorityQueueService {
         return new ArrayList<>(recentAlerts);
     }
 
+    /**
+     * Resets all food batches, NGO hubs, alerts, and chats back to the initial fresh demo state.
+     */
+    public synchronized void resetDemoState() {
+        try {
+            Files.deleteIfExists(BATCHES_DB_FILE);
+            Files.deleteIfExists(NGOS_DB_FILE);
+        } catch (IOException ignored) {}
+
+        expiryPriorityQueue.clear();
+        batchById.clear();
+        recentAlerts.clear();
+        ngoHubs.clear();
+        batchChats.clear();
+        idSequence.set(109);
+        alertSequence.set(500);
+
+        seedDefaultNgoHubs();
+        seedInitialData();
+        saveBatchesToDisk();
+        saveNgoHubsToDisk();
+
+        pushAlert("FB-101", "SUCCESS",
+                "🔄 Demo Data Reset Complete",
+                "All 9 initial demo food batches (FB-101 to FB-109) and timers have been restored to fresh state!");
+    }
+
     private void pushAlert(String batchId, String severity, String title, String message) {
         AlertEvent alert = new AlertEvent(
                 "ALT-" + alertSequence.incrementAndGet(),
