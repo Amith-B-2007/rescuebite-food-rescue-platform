@@ -59,6 +59,8 @@ public class FoodRescueServer {
         server.createContext("/api/export/csv", FoodRescueServer::handleExportCsv);
         server.createContext("/api/chat", FoodRescueServer::handleChatMessage);
         server.createContext("/api/reset", FoodRescueServer::handleResetDemoState);
+        server.createContext("/api/auth/signup", FoodRescueServer::handleSignup);
+        server.createContext("/api/auth/login", FoodRescueServer::handleLogin);
 
         // Static Web Assets
         server.createContext("/", FoodRescueServer::handleStaticFiles);
@@ -433,6 +435,67 @@ public class FoodRescueServer {
         }
         queueService.resetDemoState();
         sendJson(exchange, 200, "{\"status\":\"reset\"}");
+    }
+
+    private static void handleSignup(HttpExchange exchange) throws IOException {
+        addCorsHeaders(exchange);
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendJson(exchange, 405, "{\"error\":\"Method not allowed\"}");
+            return;
+        }
+
+        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        Map<String, String> payload = parseFlatJson(body);
+
+        String role = payload.getOrDefault("role", "DONOR");
+        String email = payload.get("email");
+        String password = payload.get("password");
+        String orgName = payload.get("organizationName");
+        String extra = payload.get("extra");
+        String phone = payload.get("phone");
+        double lat = parseDoubleOrDefault(payload.get("lat"), 12.9716);
+        double lon = parseDoubleOrDefault(payload.get("lon"), 77.5946);
+
+        try {
+            String[] acc = queueService.registerUser(role, email, password, orgName, extra, phone, lat, lon);
+            sendJson(exchange, 201, String.format(Locale.US,
+                    "{\"status\":\"created\",\"role\":%s,\"email\":%s,\"organizationName\":%s,\"extra\":%s,\"phone\":%s,\"lat\":%s,\"lon\":%s}",
+                    quote(acc[0]), quote(acc[1]), quote(acc[3]), quote(acc[4]), quote(acc[5]), acc[6], acc[7]));
+        } catch (Exception e) {
+            sendJson(exchange, 400, "{\"error\":" + quote(e.getMessage()) + "}");
+        }
+    }
+
+    private static void handleLogin(HttpExchange exchange) throws IOException {
+        addCorsHeaders(exchange);
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            return;
+        }
+        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+            sendJson(exchange, 405, "{\"error\":\"Method not allowed\"}");
+            return;
+        }
+
+        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        Map<String, String> payload = parseFlatJson(body);
+
+        String role = payload.getOrDefault("role", "DONOR");
+        String email = payload.get("email");
+        String password = payload.get("password");
+
+        try {
+            String[] acc = queueService.authenticateUser(role, email, password);
+            sendJson(exchange, 200, String.format(Locale.US,
+                    "{\"status\":\"authenticated\",\"role\":%s,\"email\":%s,\"organizationName\":%s,\"extra\":%s,\"phone\":%s,\"lat\":%s,\"lon\":%s}",
+                    quote(acc[0]), quote(acc[1]), quote(acc[3]), quote(acc[4]), quote(acc[5]), acc[6], acc[7]));
+        } catch (Exception e) {
+            sendJson(exchange, 401, "{\"error\":" + quote(e.getMessage()) + "}");
+        }
     }
 
     private static String toBatchJson(FoodBatch b, int queueRank, double distanceKm, int etaMinutes, boolean feasible) {

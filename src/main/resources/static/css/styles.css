@@ -1211,9 +1211,9 @@ code, pre, .mono-tag, .mono-badge {
     background: radial-gradient(circle at 50% 10%, #152b4d 0%, #070c16 70%);
     z-index: 5000;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    padding: 24px;
+    padding: 20px;
     overflow-y: auto;
 }
 
@@ -1224,6 +1224,7 @@ code, pre, .mono-tag, .mono-badge {
 .auth-container {
     width: 100%;
     max-width: 960px;
+    margin: auto;
 }
 
 .auth-header {
@@ -1258,6 +1259,12 @@ code, pre, .mono-tag, .mono-badge {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 22px;
+}
+
+@media (max-width: 920px) {
+    .auth-cards-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .auth-role-card {
@@ -1323,6 +1330,90 @@ code, pre, .mono-tag, .mono-badge {
     padding: 7px 11px;
     font-size: 0.75rem;
     color: var(--text-secondary);
+}
+
+.auth-mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: rgba(9, 14, 26, 0.9);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 4px;
+    margin-top: 2px;
+}
+
+.auth-mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.auth-mode-btn:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.auth-mode-btn.active {
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.ngo-tabs .auth-mode-btn.active {
+    background: rgba(37, 99, 235, 0.22);
+    color: #93c5fd;
+    border: 1px solid rgba(59, 130, 246, 0.45);
+}
+
+.auth-inline-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.auth-error-msg {
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+    padding: 8px 11px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.auth-switch-hint {
+    text-align: center;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+}
+
+.auth-switch-link {
+    background: none;
+    border: none;
+    color: #34d399;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: underline;
+    font-size: 0.76rem;
+    padding: 0 2px;
+}
+
+.ngo-auth-card .auth-switch-link {
+    color: #93c5fd;
+}
+
+@media (max-width: 600px) {
+    .auth-inline-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* ==================== LIVE LOCATION SHARE INPUT GROUP ==================== */

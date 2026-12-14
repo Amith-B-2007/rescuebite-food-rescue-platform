@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -31,23 +33,28 @@ public class ExpiryPriorityQueueService {
     private static final Path DATA_DIR = Paths.get("data");
     private static final Path BATCHES_DB_FILE = DATA_DIR.resolve("batches_db.tsv");
     private static final Path NGOS_DB_FILE = DATA_DIR.resolve("ngos_db.tsv");
+    private static final Path USERS_DB_FILE = DATA_DIR.resolve("users_db.tsv");
 
     // Core Java PriorityQueue (Min-Heap) ranking batches by urgency
     private final PriorityQueue<FoodBatch> expiryPriorityQueue = new PriorityQueue<>();
     private final Map<String, FoodBatch> batchById = new LinkedHashMap<>();
     private final LinkedList<AlertEvent> recentAlerts = new LinkedList<>();
     private final List<String[]> ngoHubs = new ArrayList<>(); // [name, lat, lon, volunteer, phone]
+    private final Map<String, String[]> userAccounts = new LinkedHashMap<>(); // key -> [role, email, passHash, orgName, extra, phone, lat, lon]
     private final Map<String, List<String[]>> batchChats = new LinkedHashMap<>(); // batchId -> List<[role, sender, text, epochMs]>
     private final AtomicInteger idSequence = new AtomicInteger(109);
     private final AtomicInteger alertSequence = new AtomicInteger(500);
 
     public ExpiryPriorityQueueService() {
         seedDefaultNgoHubs();
+        seedDefaultUsers();
         seedInitialData();
         loadPersistedNgoHubs();
+        loadPersistedUsers();
         loadPersistedBatches();
         saveBatchesToDisk();
         saveNgoHubsToDisk();
+        saveUsersToDisk();
     }
 
     private void seedDefaultNgoHubs() {
@@ -706,6 +713,130 @@ public class ExpiryPriorityQueueService {
                 String[] p = line.split("\t", -1);
                 if (p.length >= 5) {
                     addNgoHub(p[0], Double.parseDouble(p[1]), Double.parseDouble(p[2]), p[3], p[4]);
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    // ==================== USER SIGN UP & AUTHENTICATION ====================
+    private void seedDefaultUsers() {
+        putUserRecord("DONOR", "donor@rescuebite.org", hashPassword("donor123"),
+                "Grand Royal Convention Hall", "EVENT_HALL", "+91 98450 11223", 12.9756, 77.6066);
+        putUserRecord("NGO", "ngo@rescuebite.org", hashPassword("ngo123"),
+                "Robin Hood Army — Central Hub (MG Road)", "Vikram Rao", "+91 98802 33441", 12.9615, 77.6100);
+    }
+
+    private void putUserRecord(String role, String email, String passHash, String orgName,
+                               String extra, String phone, double lat, double lon) {
+        String normRole = role.trim().toUpperCase(Locale.ROOT);
+        String normEmail = email.trim().toLowerCase(Locale.ROOT);
+        userAccounts.put(normRole + ":" + normEmail, new String[]{
+                normRole,
+                normEmail,
+                passHash,
+                orgName,
+                extra,
+                phone,
+                String.format(Locale.US, "%.5f", lat),
+                String.format(Locale.US, "%.5f", lon)
+        });
+    }
+
+    public synchronized String[] registerUser(String role, String email, String password,
+                                              String orgName, String extra, String phone,
+                                              double lat, double lon) {
+        String normRole = "DONOR".equalsIgnoreCase(role) ? "DONOR" : "NGO";
+        if (email == null || !email.contains("@") || email.isBlank()) {
+            throw new IllegalArgumentException("Please provide a valid email address.");
+        }
+        if (password == null || password.length() < 4) {
+            throw new IllegalArgumentException("Password must be at least 4 characters long.");
+        }
+        if (orgName == null || orgName.isBlank()) {
+            throw new IllegalArgumentException("Organization / Hub name is required.");
+        }
+
+        String normEmail = email.trim().toLowerCase(Locale.ROOT);
+        String key = normRole + ":" + normEmail;
+        if (userAccounts.containsKey(key)) {
+            throw new IllegalStateException("An account for " + normEmail + " already exists in " + normRole + " Portal. Please log in instead.");
+        }
+
+        String cleanOrg = orgName.trim();
+        String cleanExtra = (extra != null && !extra.isBlank()) ? extra.trim()
+                : ("DONOR".equals(normRole) ? "RESTAURANT" : "Volunteer Coordinator");
+        String cleanPhone = (phone != null && !phone.isBlank()) ? phone.trim() : "+91 98450 00000";
+
+        putUserRecord(normRole, normEmail, hashPassword(password), cleanOrg, cleanExtra, cleanPhone, lat, lon);
+        saveUsersToDisk();
+
+        if ("NGO".equals(normRole)) {
+            addNgoHub(cleanOrg, lat, lon, cleanExtra, cleanPhone);
+        }
+
+        pushAlert("AUTH", "INFO",
+                "🎉 New " + normRole + " Signed Up: " + cleanOrg,
+                String.format("%s registered via Sign Up (%s).", cleanOrg, normEmail));
+
+        return userAccounts.get(key);
+    }
+
+    public synchronized String[] authenticateUser(String role, String email, String password) {
+        String normRole = "DONOR".equalsIgnoreCase(role) ? "DONOR" : "NGO";
+        if (email == null || email.isBlank() || password == null || password.isBlank()) {
+            throw new IllegalArgumentException("Email and password are required.");
+        }
+        String normEmail = email.trim().toLowerCase(Locale.ROOT);
+        String key = normRole + ":" + normEmail;
+        String[] account = userAccounts.get(key);
+        if (account == null) {
+            throw new IllegalArgumentException("No " + normRole + " account found for " + normEmail + ". Please Sign Up first.");
+        }
+        if (!account[2].equals(hashPassword(password))) {
+            throw new IllegalArgumentException("Incorrect password for " + normEmail + ".");
+        }
+        return account;
+    }
+
+    private String hashPassword(String raw) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(("RescueBite::" + raw).getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) {
+            return String.valueOf(raw.hashCode());
+        }
+    }
+
+    private synchronized void saveUsersToDisk() {
+        try {
+            Files.createDirectories(DATA_DIR);
+            List<String> lines = new ArrayList<>();
+            for (String[] u : userAccounts.values()) {
+                lines.add(String.join("\t",
+                        sanitizeTsv(u[0]), sanitizeTsv(u[1]), sanitizeTsv(u[2]),
+                        sanitizeTsv(u[3]), sanitizeTsv(u[4]), sanitizeTsv(u[5]),
+                        u[6], u[7]
+                ));
+            }
+            Files.write(USERS_DB_FILE, lines, StandardCharsets.UTF_8);
+        } catch (IOException ignored) {}
+    }
+
+    private synchronized void loadPersistedUsers() {
+        if (!Files.exists(USERS_DB_FILE)) return;
+        try {
+            List<String> lines = Files.readAllLines(USERS_DB_FILE, StandardCharsets.UTF_8);
+            for (String line : lines) {
+                if (line == null || line.isBlank()) continue;
+                String[] p = line.split("\t", -1);
+                if (p.length >= 8) {
+                    putUserRecord(p[0], p[1], p[2], p[3], p[4], p[5],
+                            Double.parseDouble(p[6]), Double.parseDouble(p[7]));
                 }
             }
         } catch (Exception ignored) {}

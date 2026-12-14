@@ -731,8 +731,48 @@ function renderDonorBatchesView() {
     }).join('');
 }
 
-function handleRoleLogin(e, role) {
-    if (e && e.preventDefault) e.preventDefault();
+function showAuthError(role, message) {
+    const id = role === 'DONOR' ? 'donorAuthError' : 'ngoAuthError';
+    const box = document.getElementById(id);
+    if (!box) return;
+    box.textContent = '⚠️ ' + message;
+    box.classList.remove('hidden');
+}
+
+function clearAuthError(role) {
+    const id = role === 'DONOR' ? 'donorAuthError' : 'ngoAuthError';
+    const box = document.getElementById(id);
+    if (box) {
+        box.textContent = '';
+        box.classList.add('hidden');
+    }
+}
+
+function switchAuthCardMode(role, mode) {
+    const isDonor = role === 'DONOR';
+    const loginForm = document.getElementById(isDonor ? 'donorLoginForm' : 'ngoLoginForm');
+    const signupForm = document.getElementById(isDonor ? 'donorSignupForm' : 'ngoSignupForm');
+    const loginTab = document.getElementById(isDonor ? 'donorTabLoginBtn' : 'ngoTabLoginBtn');
+    const signupTab = document.getElementById(isDonor ? 'donorTabSignupBtn' : 'ngoTabSignupBtn');
+    const cardTitle = document.getElementById(isDonor ? 'donorAuthCardTitle' : 'ngoAuthCardTitle');
+    clearAuthError(role);
+
+    if (mode === 'signup') {
+        loginForm?.classList.add('hidden');
+        signupForm?.classList.remove('hidden');
+        loginTab?.classList.remove('active');
+        signupTab?.classList.add('active');
+        if (cardTitle) cardTitle.textContent = isDonor ? '✨ Food Donor Sign Up' : '✨ NGO / Volunteer Hub Sign Up';
+    } else {
+        signupForm?.classList.add('hidden');
+        loginForm?.classList.remove('hidden');
+        signupTab?.classList.remove('active');
+        loginTab?.classList.add('active');
+        if (cardTitle) cardTitle.textContent = isDonor ? '🍽️ Food Donor Login' : '🏢 NGO / Volunteer Hub Login';
+    }
+}
+
+function activateRolePortal(role, opts = {}) {
     appState.currentRole = role;
     const overlay = document.getElementById('authPortalOverlay');
     const closeBtn = document.getElementById('closeAuthOverlayBtn');
@@ -744,7 +784,10 @@ function handleRoleLogin(e, role) {
     const navSwitchBtn = document.getElementById('navInstantSwitchBtn');
 
     if (role === 'DONOR') {
-        const org = document.getElementById('donorLoginOrg')?.value.trim() || 'Grand Royal Convention Hall';
+        const org = opts.orgName || document.getElementById('donorLoginOrg')?.value.trim() || 'Grand Royal Convention Hall';
+        const donorLoginOrg = document.getElementById('donorLoginOrg');
+        if (donorLoginOrg) donorLoginOrg.value = org;
+
         if (overlay) overlay.classList.add('hidden');
         document.querySelectorAll('.role-ngo-only').forEach(el => el.classList.add('hidden'));
         document.querySelectorAll('.role-donor-only').forEach(el => el.classList.remove('hidden'));
@@ -762,20 +805,39 @@ function handleRoleLogin(e, role) {
         }
         const donorNameInput = document.getElementById('donorName');
         if (donorNameInput) donorNameInput.value = org;
+        if (opts.donorType) {
+            const typeSel = document.getElementById('donorType');
+            if (typeSel) typeSel.value = opts.donorType;
+        }
+        if (opts.phone) {
+            const phoneIn = document.getElementById('contactPhone');
+            if (phoneIn) phoneIn.value = opts.phone;
+        }
+
         updateWorkflowGuideBanner('DONOR');
         switchTab('donor');
-        showToast('SUCCESS', 'Logged in as Food Donor', `Showing Donor portal for ${org}.`);
+        showToast('SUCCESS', opts.toastTitle || 'Logged in as Food Donor', opts.toastMsg || `Showing Donor portal for ${org}.`);
     } else {
-        const hubVal = document.getElementById('ngoLoginHubSelect')?.value;
-        if (hubVal) {
-            const parts = hubVal.split(',');
-            appState.ngoHub = {
-                lat: parseFloat(parts[0]),
-                lon: parseFloat(parts[1]),
-                name: parts.slice(2).join(',')
-            };
+        if (opts.ngoHub) {
+            appState.ngoHub = opts.ngoHub;
+            syncPersistedNgoHubs([opts.ngoHub]);
+            const hubVal = `${opts.ngoHub.lat},${opts.ngoHub.lon},${opts.ngoHub.name}`;
             const mainSelect = document.getElementById('ngoHubSelect');
+            const loginSelect = document.getElementById('ngoLoginHubSelect');
             if (mainSelect) mainSelect.value = hubVal;
+            if (loginSelect) loginSelect.value = hubVal;
+        } else {
+            const hubVal = document.getElementById('ngoLoginHubSelect')?.value;
+            if (hubVal) {
+                const parts = hubVal.split(',');
+                appState.ngoHub = {
+                    lat: parseFloat(parts[0]),
+                    lon: parseFloat(parts[1]),
+                    name: parts.slice(2).join(',')
+                };
+                const mainSelect = document.getElementById('ngoHubSelect');
+                if (mainSelect) mainSelect.value = hubVal;
+            }
         }
         if (overlay) overlay.classList.add('hidden');
         document.querySelectorAll('.role-donor-only').forEach(el => el.classList.add('hidden'));
@@ -802,17 +864,146 @@ function handleRoleLogin(e, role) {
                 fitAllMapPins();
             }
         }, 150);
-        showToast('SUCCESS', 'Logged in as NGO / Volunteer Hub', `Showing NGO Command Center for ${appState.ngoHub.name}.`);
+        showToast('SUCCESS', opts.toastTitle || 'Logged in as NGO / Volunteer Hub', opts.toastMsg || `Showing NGO Command Center for ${appState.ngoHub.name}.`);
+    }
+}
+
+async function handleRoleLogin(e, role) {
+    if (!e) {
+        activateRolePortal(role);
+        return;
+    }
+    if (e.preventDefault) e.preventDefault();
+    clearAuthError(role);
+
+    const isDonor = role === 'DONOR';
+    const email = document.getElementById(isDonor ? 'donorLoginEmail' : 'ngoLoginEmail')?.value.trim();
+    const password = document.getElementById(isDonor ? 'donorLoginPass' : 'ngoLoginPass')?.value;
+
+    try {
+        const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role, email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            showAuthError(role, data.error || 'Invalid credentials.');
+            return;
+        }
+        if (isDonor) {
+            const customOrg = document.getElementById('donorLoginOrg')?.value.trim();
+            const orgName = customOrg || data.organizationName || 'Partner Kitchen';
+            activateRolePortal('DONOR', {
+                orgName,
+                donorType: data.extra,
+                phone: data.phone
+            });
+        } else {
+            activateRolePortal('NGO');
+        }
+    } catch (_) {
+        // Fallback when opened without running server
+        activateRolePortal(role);
+    }
+}
+
+async function handleRoleSignup(e, role) {
+    if (e && e.preventDefault) e.preventDefault();
+    clearAuthError(role);
+
+    const isDonor = role === 'DONOR';
+    let email, password, confirmPass, orgName, extra, phone, lat, lon;
+
+    if (isDonor) {
+        orgName = document.getElementById('donorSignupOrg')?.value.trim();
+        extra = document.getElementById('donorSignupType')?.value || 'RESTAURANT';
+        email = document.getElementById('donorSignupEmail')?.value.trim();
+        phone = document.getElementById('donorSignupPhone')?.value.trim();
+        password = document.getElementById('donorSignupPass')?.value;
+        confirmPass = document.getElementById('donorSignupConfirmPass')?.value;
+        lat = 12.9716;
+        lon = 77.5946;
+    } else {
+        orgName = document.getElementById('ngoSignupName')?.value.trim();
+        extra = document.getElementById('ngoSignupVolunteer')?.value.trim() || 'Volunteer Coordinator';
+        phone = document.getElementById('ngoSignupPhone')?.value.trim();
+        email = document.getElementById('ngoSignupEmail')?.value.trim();
+        const zoneCoords = (document.getElementById('ngoSignupZone')?.value || '12.9615,77.6100').split(',');
+        lat = parseFloat(zoneCoords[0]);
+        lon = parseFloat(zoneCoords[1]);
+        password = document.getElementById('ngoSignupPass')?.value;
+        confirmPass = document.getElementById('ngoSignupConfirmPass')?.value;
+    }
+
+    if (!password || password.length < 4) {
+        showAuthError(role, 'Password must be at least 4 characters long.');
+        return;
+    }
+    if (password !== confirmPass) {
+        showAuthError(role, 'Passwords do not match. Please verify.');
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/auth/signup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role, email, password, organizationName: orgName, extra, phone, lat, lon })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            showAuthError(role, data.error || 'Could not complete sign up.');
+            return;
+        }
+
+        if (isDonor) {
+            const le = document.getElementById('donorLoginEmail');
+            const lo = document.getElementById('donorLoginOrg');
+            if (le) le.value = email;
+            if (lo) lo.value = orgName;
+            activateRolePortal('DONOR', {
+                orgName,
+                donorType: extra,
+                phone,
+                toastTitle: '🎉 Donor Account Created!',
+                toastMsg: `Welcome ${orgName}! You can now post surplus food directly.`
+            });
+        } else {
+            const le = document.getElementById('ngoLoginEmail');
+            if (le) le.value = email;
+            activateRolePortal('NGO', {
+                ngoHub: { name: orgName, lat, lon },
+                toastTitle: '🎉 NGO Hub Account Created!',
+                toastMsg: `Welcome ${orgName}! Hub added to live Haversine auto-match.`
+            });
+        }
+    } catch (_) {
+        if (isDonor) {
+            activateRolePortal('DONOR', {
+                orgName,
+                donorType: extra,
+                phone,
+                toastTitle: '🎉 Donor Account Created (Local)!',
+                toastMsg: `Welcome ${orgName}!`
+            });
+        } else {
+            activateRolePortal('NGO', {
+                ngoHub: { name: orgName, lat, lon },
+                toastTitle: '🎉 NGO Hub Created (Local)!',
+                toastMsg: `Welcome ${orgName}!`
+            });
+        }
     }
 }
 
 function quickSwitchRole(role) {
-    handleRoleLogin(null, role);
+    activateRolePortal(role);
 }
 
 function toggleOtherRoleInstant() {
     const nextRole = appState.currentRole === 'DONOR' ? 'NGO' : 'DONOR';
-    handleRoleLogin(null, nextRole);
+    activateRolePortal(nextRole);
 }
 
 function updateWorkflowGuideBanner(role) {
@@ -1564,9 +1755,14 @@ const I18N_DICT = {
         donorLoginTitle: '🍽️ Food Donor Login',
         donorLoginDesc: 'For Restaurants, University Hostels, Wedding & Event Halls to post surplus food batches.',
         donorLoginBtn: 'Login as Food Donor →',
+        tabLogin: '🔑 Login',
+        tabSignupDonor: '✨ Sign Up',
+        tabSignupNgo: '✨ Sign Up',
+        donorSignupBtn: '✨ Sign Up & Open Donor Portal →',
         ngoLoginTitle: '🏢 NGO / Volunteer Hub Login',
         ngoLoginDesc: 'For Shelters, NGOs & Volunteers to monitor the PriorityQueue, claim batches & track pickups.',
         ngoLoginBtn: 'Login as NGO / Volunteer Hub →',
+        ngoSignupBtn: '✨ Sign Up & Open NGO Hub →',
         activeNgoLabel: 'Active NGO / Volunteer Hub:',
         tabRadar: 'Live Rescue Radar & Queue',
         tabTracker: 'NGO Pickup Tracker',
@@ -1593,9 +1789,14 @@ const I18N_DICT = {
         donorLoginTitle: '🍽️ ಆಹಾರ ದಾನಿಗಳ ಲಾಗಿನ್ (Food Donor)',
         donorLoginDesc: 'ರೆಸ್ಟೋರೆಂಟ್, ಹಾಸ್ಟೆಲ್ ಮತ್ತು ಕಲ್ಯಾಣ ಮಂಟಪಗಳಿಂದ ಹೆಚ್ಚುವರಿ ಆಹಾರವನ್ನು ಹಂಚಿಕೊಳ್ಳಲು.',
         donorLoginBtn: 'ಆಹಾರ ದಾನಿಯಾಗಿ ಲಾಗಿನ್ ಮಾಡಿ →',
+        tabLogin: '🔑 ಲಾಗಿನ್ (Login)',
+        tabSignupDonor: '✨ ಹೊಸ ಖಾತೆ (Sign Up)',
+        tabSignupNgo: '✨ ಹೊಸ ಖಾತೆ (Sign Up)',
+        donorSignupBtn: '✨ ಸೈನ್ ಅಪ್ ಮಾಡಿ ಮುಂದುವರಿಯಿರಿ →',
         ngoLoginTitle: '🏢 ಎನ್‌ಜಿಒ / ಸ್ವಯಂಸೇವಕರ ಲಾಗಿನ್ (NGO Hub)',
         ngoLoginDesc: 'ಆಹಾರವನ್ನು ಕ್ಲೈಮ್ ಮಾಡಲು ಮತ್ತು ಪಿಕಪ್ ಸ್ಥಿತಿಯನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಲು.',
         ngoLoginBtn: 'ಎನ್‌ಜಿಒ / ಸ್ವಯಂಸೇವಕರಾಗಿ ಲಾಗಿನ್ ಮಾಡಿ →',
+        ngoSignupBtn: '✨ ಹೊಸ ಎನ್‌ಜಿಒ ಸೈನ್ ಅಪ್ ಮಾಡಿ →',
         activeNgoLabel: 'ಸಕ್ರಿಯ ಎನ್‌ಜಿಒ / ಸ್ವಯಂಸೇವಕ ಕೇಂದ್ರ:',
         tabRadar: 'ಲೈವ್ ರೆಸ್ಕ್ಯೂ ರಾಡಾರ್ ಮತ್ತು ಕ್ಯೂ',
         tabTracker: 'ಎನ್‌ಜಿಒ ಪಿಕಪ್ ಟ್ರ್ಯಾಕರ್',
@@ -1622,9 +1823,14 @@ const I18N_DICT = {
         donorLoginTitle: '🍽️ खाद्य दाता लॉगिन (Food Donor)',
         donorLoginDesc: 'रेस्तरां, हॉस्टल और मैरिज हॉल से बचा हुआ भोजन पोस्ट करने के लिए।',
         donorLoginBtn: 'खाद्य दाता के रूप में लॉगिन करें →',
+        tabLogin: '🔑 लॉगिन (Login)',
+        tabSignupDonor: '✨ नया खाता (Sign Up)',
+        tabSignupNgo: '✨ नया खाता (Sign Up)',
+        donorSignupBtn: '✨ साइन अप करें और आगे बढ़ें →',
         ngoLoginTitle: '🏢 एनजीओ / स्वयंसेवक हब लॉगिन',
         ngoLoginDesc: 'PriorityQueue देखने, भोजन क्लेम करने और पिकअप ट्रैक करने के लिए।',
         ngoLoginBtn: 'एनजीओ / स्वयंसेवक हब लॉगिन करें →',
+        ngoSignupBtn: '✨ नया एनजीओ साइन अप करें →',
         activeNgoLabel: 'सक्रिय एनजीओ / स्वयंसेवक केंद्र:',
         tabRadar: 'लाइव रेस्क्यू रडार और क्यू',
         tabTracker: 'एनजीओ पिकअप ट्रैकर',

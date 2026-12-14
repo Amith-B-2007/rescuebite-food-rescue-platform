@@ -10,7 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Leaflet Interactive Map CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-    <link rel="stylesheet" href="/css/styles.css?v=14" />
+    <link rel="stylesheet" href="/css/styles.css?v=15" />
 </head>
 <body>
     <!-- ==================== DUAL ROLE LOGIN SCREEN (FIRST SCREEN) ==================== -->
@@ -44,13 +44,20 @@
             </div>
 
             <div class="auth-cards-grid">
-                <!-- 1. FOOD DONOR LOGIN CARD -->
+                <!-- 1. FOOD DONOR LOGIN / SIGN UP CARD -->
                 <div class="auth-role-card donor-auth-card">
                     <div class="auth-card-badge">PORTAL 1 • FOOD DONOR</div>
-                    <h2 data-i18n="donorLoginTitle">🍽️ Food Donor Login</h2>
+                    <h2 id="donorAuthCardTitle" data-i18n="donorLoginTitle">🍽️ Food Donor Login</h2>
                     <p class="auth-role-desc" data-i18n="donorLoginDesc">For Restaurants, University Hostels, Wedding &amp; Event Halls to post surplus food batches.</p>
 
-                    <form onsubmit="handleRoleLogin(event, 'DONOR')" class="auth-form">
+                    <div class="auth-mode-tabs">
+                        <button type="button" class="auth-mode-btn active" id="donorTabLoginBtn" onclick="switchAuthCardMode('DONOR', 'login')" data-i18n="tabLogin">🔑 Login</button>
+                        <button type="button" class="auth-mode-btn" id="donorTabSignupBtn" onclick="switchAuthCardMode('DONOR', 'signup')" data-i18n="tabSignupDonor">✨ Sign Up</button>
+                    </div>
+
+                    <div id="donorAuthError" class="auth-error-msg hidden"></div>
+
+                    <form id="donorLoginForm" onsubmit="handleRoleLogin(event, 'DONOR')" class="auth-form">
                         <div class="form-group">
                             <label for="donorLoginEmail">Donor Email / Login ID *</label>
                             <input type="email" id="donorLoginEmail" required value="donor@rescuebite.org" placeholder="donor@rescuebite.org" />
@@ -67,19 +74,74 @@
                             <span>Demo ID: <code>donor@rescuebite.org</code></span>
                             <span>Pass: <code>donor123</code></span>
                         </div>
-                        <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;" data-i18n="donorLoginBtn">
+                        <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:4px;" data-i18n="donorLoginBtn">
                             Login as Food Donor &rarr;
                         </button>
+                        <div class="auth-switch-hint">
+                            New restaurant, hostel, or hall? <button type="button" class="auth-switch-link" onclick="switchAuthCardMode('DONOR', 'signup')">Sign Up here</button>
+                        </div>
+                    </form>
+
+                    <form id="donorSignupForm" onsubmit="handleRoleSignup(event, 'DONOR')" class="auth-form hidden">
+                        <div class="auth-inline-grid">
+                            <div class="form-group">
+                                <label for="donorSignupOrg">Organization / Kitchen Name *</label>
+                                <input type="text" id="donorSignupOrg" required placeholder="e.g., Spice Garden Kitchen" />
+                            </div>
+                            <div class="form-group">
+                                <label for="donorSignupType">Donor Type *</label>
+                                <select id="donorSignupType">
+                                    <option value="RESTAURANT">Restaurant / Cafe</option>
+                                    <option value="HOSTEL">University Hostel / PG</option>
+                                    <option value="EVENT_HALL">Wedding / Event Hall</option>
+                                    <option value="CAMPUS_MESS">Campus Mess / Canteen</option>
+                                    <option value="HOTEL">Hotel / Banquet</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="auth-inline-grid">
+                            <div class="form-group">
+                                <label for="donorSignupEmail">Donor Email ID *</label>
+                                <input type="email" id="donorSignupEmail" required placeholder="kitchen@example.org" />
+                            </div>
+                            <div class="form-group">
+                                <label for="donorSignupPhone">Contact Phone *</label>
+                                <input type="text" id="donorSignupPhone" required placeholder="+91 98450 12345" />
+                            </div>
+                        </div>
+                        <div class="auth-inline-grid">
+                            <div class="form-group">
+                                <label for="donorSignupPass">Create Password *</label>
+                                <input type="password" id="donorSignupPass" required minlength="4" placeholder="Min 4 chars" />
+                            </div>
+                            <div class="form-group">
+                                <label for="donorSignupConfirmPass">Confirm Password *</label>
+                                <input type="password" id="donorSignupConfirmPass" required minlength="4" placeholder="Repeat password" />
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:4px;" data-i18n="donorSignupBtn">
+                            ✨ Sign Up &amp; Open Donor Portal &rarr;
+                        </button>
+                        <div class="auth-switch-hint">
+                            Already registered? <button type="button" class="auth-switch-link" onclick="switchAuthCardMode('DONOR', 'login')">Back to Login</button>
+                        </div>
                     </form>
                 </div>
 
-                <!-- 2. NGO / VOLUNTEER HUB LOGIN CARD -->
+                <!-- 2. NGO / VOLUNTEER HUB LOGIN / SIGN UP CARD -->
                 <div class="auth-role-card ngo-auth-card">
                     <div class="auth-card-badge ngo-badge">PORTAL 2 • NGO / VOLUNTEER HUB</div>
-                    <h2 data-i18n="ngoLoginTitle">🏢 NGO / Volunteer Hub Login</h2>
+                    <h2 id="ngoAuthCardTitle" data-i18n="ngoLoginTitle">🏢 NGO / Volunteer Hub Login</h2>
                     <p class="auth-role-desc" data-i18n="ngoLoginDesc">For Shelters, NGOs &amp; Volunteers to monitor the PriorityQueue, claim batches &amp; track pickups.</p>
 
-                    <form onsubmit="handleRoleLogin(event, 'NGO')" class="auth-form">
+                    <div class="auth-mode-tabs ngo-tabs">
+                        <button type="button" class="auth-mode-btn active" id="ngoTabLoginBtn" onclick="switchAuthCardMode('NGO', 'login')" data-i18n="tabLogin">🔑 Login</button>
+                        <button type="button" class="auth-mode-btn" id="ngoTabSignupBtn" onclick="switchAuthCardMode('NGO', 'signup')" data-i18n="tabSignupNgo">✨ Sign Up</button>
+                    </div>
+
+                    <div id="ngoAuthError" class="auth-error-msg hidden"></div>
+
+                    <form id="ngoLoginForm" onsubmit="handleRoleLogin(event, 'NGO')" class="auth-form">
                         <div class="form-group">
                             <label for="ngoLoginEmail">NGO / Volunteer Email ID *</label>
                             <input type="email" id="ngoLoginEmail" required value="ngo@rescuebite.org" placeholder="ngo@rescuebite.org" />
@@ -102,9 +164,63 @@
                             <span>Demo ID: <code>ngo@rescuebite.org</code></span>
                             <span>Pass: <code>ngo123</code></span>
                         </div>
-                        <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px; background: linear-gradient(135deg, #2563eb, #1d4ed8);" data-i18n="ngoLoginBtn">
+                        <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:4px; background: linear-gradient(135deg, #2563eb, #1d4ed8);" data-i18n="ngoLoginBtn">
                             Login as NGO / Volunteer Hub &rarr;
                         </button>
+                        <div class="auth-switch-hint">
+                            New shelter or volunteer team? <button type="button" class="auth-switch-link" onclick="switchAuthCardMode('NGO', 'signup')">Sign Up here</button>
+                        </div>
+                    </form>
+
+                    <form id="ngoSignupForm" onsubmit="handleRoleSignup(event, 'NGO')" class="auth-form hidden">
+                        <div class="form-group">
+                            <label for="ngoSignupName">NGO / Shelter Hub Name *</label>
+                            <input type="text" id="ngoSignupName" required placeholder="e.g., Hope Care Shelter — Rajajinagar" />
+                        </div>
+                        <div class="auth-inline-grid">
+                            <div class="form-group">
+                                <label for="ngoSignupVolunteer">Lead Volunteer *</label>
+                                <input type="text" id="ngoSignupVolunteer" required placeholder="e.g., Kiran Gowda" />
+                            </div>
+                            <div class="form-group">
+                                <label for="ngoSignupPhone">Contact Phone *</label>
+                                <input type="text" id="ngoSignupPhone" required placeholder="+91 98801 99887" />
+                            </div>
+                        </div>
+                        <div class="auth-inline-grid">
+                            <div class="form-group">
+                                <label for="ngoSignupEmail">NGO Email ID *</label>
+                                <input type="email" id="ngoSignupEmail" required placeholder="ngo@shelter.org" />
+                            </div>
+                            <div class="form-group">
+                                <label for="ngoSignupZone">Operating Zone (GPS) *</label>
+                                <select id="ngoSignupZone">
+                                    <option value="12.9615,77.6100">Central (MG Road)</option>
+                                    <option value="12.9719,77.6412">East (Indiranagar)</option>
+                                    <option value="12.9290,77.5825">South (Jayanagar)</option>
+                                    <option value="12.9352,77.6245">Koramangala</option>
+                                    <option value="13.0012,77.5680">North (Malleshwaram)</option>
+                                    <option value="12.9698,77.7499">Whitefield</option>
+                                    <option value="12.9116,77.6389">HSR Layout</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="auth-inline-grid">
+                            <div class="form-group">
+                                <label for="ngoSignupPass">Create Password *</label>
+                                <input type="password" id="ngoSignupPass" required minlength="4" placeholder="Min 4 chars" />
+                            </div>
+                            <div class="form-group">
+                                <label for="ngoSignupConfirmPass">Confirm Password *</label>
+                                <input type="password" id="ngoSignupConfirmPass" required minlength="4" placeholder="Repeat password" />
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg" style="width:100%; margin-top:4px; background: linear-gradient(135deg, #2563eb, #1d4ed8);" data-i18n="ngoSignupBtn">
+                            ✨ Sign Up &amp; Open NGO Hub &rarr;
+                        </button>
+                        <div class="auth-switch-hint">
+                            Already have an NGO hub account? <button type="button" class="auth-switch-link" onclick="switchAuthCardMode('NGO', 'login')">Back to Login</button>
+                        </div>
                     </form>
                 </div>
             </div>
@@ -157,7 +273,7 @@
                 <button type="button" class="btn-chip role-ngo-only" onclick="openAddNgoModal()" title="Register a new NGO or Volunteer Hub">+ Add Hub</button>
                 <button type="button" class="btn-chip" onclick="resetDemoState()" title="Restore all 9 initial demo food batches & timers to fresh state">🔄 Reset Demo</button>
                 <button type="button" class="btn-chip" onclick="openHowItWorksModal()" title="View Interactive Step-by-Step Workflow Guide">❓ How It Works</button>
-                <button type="button" class="btn-chip" onclick="openAuthPortalOverlay()" title="Open Full Login Portal">🔐 Login Portal</button>
+                <button type="button" class="btn-chip" onclick="openAuthPortalOverlay()" title="Open Login & Sign Up Portal">🔐 Login / Sign Up</button>
             </div>
         </div>
     </div>
@@ -924,6 +1040,6 @@
 
     <!-- Leaflet JS -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-    <script src="/js/app.js?v=14"></script>
+    <script src="/js/app.js?v=15"></script>
 </body>
 </html>
